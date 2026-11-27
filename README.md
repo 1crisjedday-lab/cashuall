@@ -1,0 +1,149 @@
+# Proyecto Inventario IA
+
+Sistema móvil inteligente (Android) con backend REST en FastAPI, base de datos PostgreSQL, asistente conversacional e interpretación de facturas con **Google Gemini API**, OCR/escáner con **Google ML Kit**, y predicción de demanda con **Scikit-learn**, orientado a pequeños negocios, bodegas y tiendas de barrio en Perú (moneda predeterminada `S/`).
+
+---
+
+## 1. Arquitectura del Proyecto
+
+```text
+├── backend/                  # API REST Python + FastAPI (arquitectura por capas)
+│   ├── alembic/              # Migraciones de PostgreSQL
+│   ├── app/
+│   │   ├── ai/               # Cliente oficial google-genai, asistente con tools DB y parser de facturas
+│   │   ├── api/v1/           # Routers REST (auth, business, dashboard, inventory, transactions, intelligence)
+│   │   ├── core/             # Config, DB session, JWT + bcrypt security, logging, excepciones
+│   │   ├── ml/               # Motor de predicción (promedio móvil + Ridge / GradientBoosting + MAE/RMSE)
+│   │   ├── models/           # 14 entidades ORM SQLAlchemy normalizadas y aisladas por business_id
+│   │   ├── repositories/     # Acceso a datos aislado por negocio
+│   │   ├── schemas/          # Esquemas Pydantic v2
+│   │   ├── seeds/            # Datos iniciales sintéticos de demostración (is_synthetic=True)
+│   │   └── services/         # Lógica transaccional, alertas deduplicadas, reportes CSV, sync offline
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── tests/                # Pruebas unitarias y de integración con Pytest
+├── mobile/                   # Aplicación Flutter Android (Material Design 3, verde esmeralda)
+│   ├── android/              # Manifiesto y permisos (cámara, red)
+│   ├── lib/
+│   │   ├── config/           # URL base del API (sin claves privadas)
+│   │   ├── core/             # Tema M3, Dio + refresh JWT, SQLite offline, formateadores S/
+│   │   ├── features/         # 17 pantallas funcionales por módulo
+│   │   ├── models/           # Modelos tipados
+│   │   ├── navigation/       # GoRouter con guards + barra inferior de 5 secciones
+│   │   ├── providers/        # Riverpod state management
+│   │   ├── repositories/     # Repositorios conectados al backend y fallback offline
+│   │   ├── services/         # Google ML Kit OCR en dispositivo
+│   │   └── widgets/          # Componentes UI reutilizables y gráficos fl_chart
+│   └── test/
+├── .env.example              # Plantilla de variables de entorno (sin credenciales reales)
+├── docker-compose.yml        # Orquestación de PostgreSQL 16 + Backend FastAPI
+└── README.md
+```
+
+---
+
+## 2. Tecnologías Utilizadas
+
+- **Aplicación Móvil (`/mobile`)**: Flutter, Dart, Material Design 3, Riverpod, GoRouter, Dio, `flutter_secure_storage`, `sqflite` (operación offline y cola de sincronización), `mobile_scanner`, `google_mlkit_text_recognition`, `fl_chart`, `share_plus`.
+- **Backend (`/backend`)**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2, PyJWT, bcrypt, `google-genai`, Scikit-learn, Pandas, NumPy.
+- **Base de Datos**: PostgreSQL 16 + Alembic.
+
+---
+
+## 3. Requisitos Previos
+
+- **Backend**: Python 3.12+ (verificado en 3.14.7) y PostgreSQL 16 (o Docker Desktop).
+- **Móvil**: Flutter SDK 3.22+ y Android SDK (API 21+, Android Studio / emulador o dispositivo físico).
+- **Opcional**: Una API Key de Google Gemini (`GEMINI_API_KEY`) obtenida desde Google AI Studio.
+
+---
+
+## 4. Configuración de Variables de Entorno
+
+1. Copia `.env.example` a `.env` en la raíz del proyecto:
+   ```bash
+   cp .env.example .env
+   ```
+2. Edita `.env` con tus credenciales locales de PostgreSQL y una clave secreta JWT segura.
+3. **Seguridad**: La variable `GEMINI_API_KEY` vive **exclusivamente** en el backend (`.env`). Nunca la coloques dentro de `/mobile`.
+   - Si `GEMINI_API_KEY` está vacía, el backend activa automáticamente un **modo de demostración claramente identificado** (`demo_local_db` para el asistente usando consultas reales a PostgreSQL, y `demo_regex_parser` para facturas OCR).
+
+---
+
+## 5. Configuración de PostgreSQL y Migraciones
+
+### Opción A: Con Docker Compose (recomendada)
+```bash
+docker compose up --build
+```
+Esto levanta PostgreSQL 16, ejecuta `alembic upgrade head` y expone FastAPI en `http://localhost:8000`.
+
+### Opción B: PostgreSQL Local
+1. Crea la base de datos en PostgreSQL 16:
+   ```sql
+   CREATE DATABASE inventario_ia;
+   ```
+2. Asegúrate de que `DATABASE_URL` en `.env` apunte a tu instancia local, por ejemplo:
+   ```env
+   DATABASE_URL=postgresql+psycopg://postgres:tu_password@localhost:5432/inventario_ia
+   ```
+3. Ejecuta las migraciones con Alembic desde `/backend`:
+   ```bash
+   cd backend
+   .venv\Scripts\alembic.exe upgrade head
+   ```
+
+---
+
+## 6. Instalación y Ejecución del Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+- Documentación interactiva Swagger/OpenAPI: `http://localhost:8000/docs`
+- Healthcheck: `http://localhost:8000/health`
+
+---
+
+## 7. Ejecución de la Aplicación Móvil (Flutter)
+
+```bash
+cd mobile
+flutter pub get
+# Emulador Android (10.0.2.2 apunta al localhost del equipo):
+flutter run
+# Dispositivo físico Android en la misma red Wi-Fi:
+flutter run --dart-define=API_BASE_URL=http://TU_IP_LOCAL:8000/api/v1
+```
+
+---
+
+## 8. Integración de Gemini y ML
+
+- **Asistente Virtual (`/api/v1/assistant/chat`)**: Usa `google-genai` (`gemini-3.7-flash` configurable en `GEMINI_MODEL`) con **function/tool calling** conectado a consultas reales de la base de datos del negocio autenticado (stock disponible, productos por agotarse, ventas del día, top vendidos, baja rotación). Nunca inventa cifras.
+- **Lector Inteligente de Facturas (`/api/v1/invoices/interpret-text` e `/interpret-image`)**: ML Kit realiza OCR en el móvil, el backend estructura proveedor, comprobante e ítems asociándolos al catálogo real, y **exige confirmación del usuario** antes de registrar la compra.
+- **Predicción de Demanda (`/api/v1/predictions`)**: Compara un baseline de promedio móvil (7 días) frente a modelos de `scikit-learn` (`Ridge` y `GradientBoostingRegressor` con variables de rezago y estacionalidad semanal) usando **MAE** y **RMSE**. Rechaza generar predicciones cuando no hay historial mínimo (`MIN_DAYS_FOR_ML_FORECAST`), distingue estimaciones de valores reales y marca explícitamente si se usaron datos sintéticos (`uses_synthetic_data`).
+
+---
+
+## 9. Ejecución de Pruebas
+
+### Backend (Pytest)
+```bash
+cd backend
+.\.venv\Scripts\pytest.exe -v
+```
+
+### Móvil (Flutter)
+```bash
+cd mobile
+flutter analyze
+flutter test
+```
+
