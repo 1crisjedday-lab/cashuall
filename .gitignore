@@ -1,10 +1,13 @@
 # Python
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
 .venv/
 venv/
+backend/.venv/
+backend/venv/
 .pytest_cache/
 .coverage
 htmlcov/
@@ -26,6 +29,7 @@ mobile/android/local.properties
 mobile/android/app/debug/
 mobile/android/app/profile/
 mobile/android/app/release/
+**/GeneratedPluginRegistrant.java
 .idea/
 .vscode/
 
