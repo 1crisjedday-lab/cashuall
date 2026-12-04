@@ -80,3 +80,30 @@ class BusinessMember(Base, TimestampMixin):
     user: Mapped["User"] = relationship(back_populates="memberships")
     business: Mapped["Business"] = relationship(back_populates="members")
 
+
+class RefreshToken(Base, TimestampMixin):
+    """Registro de refresh tokens para permitir rotación y revocación."""
+
+    __tablename__ = "refresh_tokens"
+    __table_args__ = (
+        Index("ix_refresh_tokens_user_revoked", "user_id", "revoked_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    jti: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    replaced_by_jti: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+

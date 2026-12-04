@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import secrets
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -14,7 +15,7 @@ from app.core.security import (
     hash_reset_token,
     verify_password,
 )
-from app.models.auth import Business, BusinessMember, User
+from app.models.auth import Business, BusinessMember, RefreshToken, User
 from app.models.inventory import Category
 from app.repositories.auth_repo import AuthRepository
 from app.schemas.auth import (
@@ -108,8 +109,22 @@ class AuthService:
 
     def refresh_tokens(self, refresh_token: str) -> AuthResponse:
         payload = decode_token(refresh_token, expected_type="refresh")
-        user_id = int(payload["sub"])
-        business_id = int(payload["business_id"])
+        try:
+            user_id = int(payload["sub"])
+            business_id = int(payload["business_id"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise UnauthorizedError("Token de actualización malformado.") from exc
+
+        jti = payload.get("jti")
+        record = self.repo.get_refresh_token(jti) if jti else None
+        if not record or record.revoked_at is not None:
+            raise UnauthorizedError("Token de actualización inválido o revocado.")
+
+        expires_at = record.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) >= expires_at:
+            raise UnauthorizedError("Token de actualización expirado.")
 
         user = self.repo.get_user_by_id(user_id)
         if not user or not user.is_active:
@@ -123,7 +138,35 @@ class AuthService:
         if not business:
             raise UnauthorizedError("Negocio no encontrado.")
 
-        return self._build_auth_response(user, business, membership.role)
+        access_token, new_refresh_token, new_jti = self._create_tokens(
+            user, business, membership.role
+        )
+        record.revoked_at = datetime.now(timezone.utc)
+        record.replaced_by_jti = new_jti
+        self.db.commit()
+
+        return self._auth_response(
+            access_token, new_refresh_token, user, business, membership.role
+        )
+
+    def logout(self, auth: AuthContext, refresh_token: Optional[str]) -> None:
+        if refresh_token:
+            try:
+                payload = decode_token(refresh_token, expected_type="refresh")
+                jti = payload.get("jti")
+                record = self.repo.get_refresh_token(jti) if jti else None
+                if (
+                    record
+                    and record.user_id == auth.user.id
+                    and record.revoked_at is None
+                ):
+                    record.revoked_at = datetime.now(timezone.utc)
+                    self.db.commit()
+                    return
+            except UnauthorizedError:
+                pass
+        self.repo.revoke_all_refresh_tokens(auth.user.id)
+        self.db.commit()
 
     def request_password_reset(self, email: str) -> ForgotPasswordResponse:
         user = self.repo.get_user_by_email(email)
@@ -163,6 +206,7 @@ class AuthService:
         user.hashed_password = hash_password(new_password)
         user.reset_token_hash = None
         user.reset_token_expires_at = None
+        self.repo.revoke_all_refresh_tokens(user.id)
         self.db.commit()
 
     def update_profile(self, auth: AuthContext, full_name: str) -> User:
@@ -177,6 +221,7 @@ class AuthService:
         if not verify_password(current_password, auth.user.hashed_password):
             raise UnauthorizedError("La contraseña actual no es correcta.")
         auth.user.hashed_password = hash_password(new_password)
+        self.repo.revoke_all_refresh_tokens(auth.user.id)
         self.db.commit()
 
     def update_business(self, auth: AuthContext, data: BusinessUpdate) -> Business:
@@ -237,12 +282,45 @@ class AuthService:
             is_active=member.is_active,
         )
 
+    def _create_tokens(
+        self, user: User, business: Business, role: str
+    ) -> tuple[str, str, str]:
+        access_token = create_access_token(user.id, business.id, role)
+        jti = secrets.token_hex(16)
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            days=self.settings.REFRESH_TOKEN_EXPIRE_DAYS
+        )
+        refresh_token = create_refresh_token(user.id, business.id, jti, expires_at)
+        self.db.add(
+            RefreshToken(
+                jti=jti,
+                user_id=user.id,
+                business_id=business.id,
+                expires_at=expires_at,
+            )
+        )
+        return access_token, refresh_token, jti
+
     def _build_auth_response(
         self, user: User, business: Business, role: str
     ) -> AuthResponse:
+        access_token, refresh_token, _ = self._create_tokens(user, business, role)
+        self.db.commit()
+        return self._auth_response(
+            access_token, refresh_token, user, business, role
+        )
+
+    @staticmethod
+    def _auth_response(
+        access_token: str,
+        refresh_token: str,
+        user: User,
+        business: Business,
+        role: str,
+    ) -> AuthResponse:
         return AuthResponse(
-            access_token=create_access_token(user.id, business.id, role),
-            refresh_token=create_refresh_token(user.id, business.id),
+            access_token=access_token,
+            refresh_token=refresh_token,
             role=role,
             user=UserOut.model_validate(user),
             business=BusinessOut.model_validate(business),

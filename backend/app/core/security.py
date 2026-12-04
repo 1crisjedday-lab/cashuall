@@ -57,14 +57,19 @@ def create_access_token(
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def create_refresh_token(user_id: int, business_id: int) -> str:
+def create_refresh_token(
+    user_id: int,
+    business_id: int,
+    jti: str,
+    expires_at: datetime,
+) -> str:
     settings = get_settings()
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     payload = {
         "sub": str(user_id),
         "business_id": business_id,
         "type": "refresh",
-        "exp": expire,
+        "jti": jti,
+        "exp": expires_at,
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 

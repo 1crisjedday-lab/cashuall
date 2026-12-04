@@ -1,4 +1,4 @@
-from app.models.auth import Business, BusinessMember, User
+from app.models.auth import Business, BusinessMember, RefreshToken, User
 from app.models.intelligence import ChatMessage, Conversation, Notification, Prediction
 from app.models.inventory import Category, Product
 from app.models.transactions import (
@@ -13,6 +13,7 @@ __all__ = [
     "User",
     "Business",
     "BusinessMember",
+    "RefreshToken",
     "Category",
     "Product",
     "Sale",

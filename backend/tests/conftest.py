@@ -1,3 +1,9 @@
+import os
+
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+os.environ.setdefault("DEBUG", "true")
+os.environ.setdefault("APP_ENV", "test")
+
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine

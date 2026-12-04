@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-3.7-flash"
 
     CORS_ORIGINS: str = "http://localhost,http://10.0.2.2,http://127.0.0.1"
+    TRUST_PROXY_HEADERS: bool = False
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_LOGIN_MAX_ATTEMPTS: int = 10
+    RATE_LIMIT_REGISTER_MAX_ATTEMPTS: int = 5
+    RATE_LIMIT_PASSWORD_RESET_MAX_ATTEMPTS: int = 5
+    RATE_LIMIT_REFRESH_MAX_ATTEMPTS: int = 60
     MAX_INVOICE_IMAGE_MB: int = 10
     MIN_DAYS_FOR_ML_FORECAST: int = 7
     DEFAULT_CURRENCY: str = "S/"

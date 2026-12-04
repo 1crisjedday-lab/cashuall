@@ -44,6 +44,7 @@ class ApiClient {
   static final ApiClient instance = ApiClient._internal();
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   late final Dio dio;
+  Future<bool>? _refreshInFlight;
 
   Future<void> saveTokens(String accessToken, String refreshToken) async {
     await _storage.write(key: 'access_token', value: accessToken);
@@ -52,12 +53,25 @@ class ApiClient {
 
   Future<String?> getAccessToken() => _storage.read(key: 'access_token');
 
+  Future<String?> getRefreshToken() => _storage.read(key: 'refresh_token');
+
   Future<void> clearTokens() async {
     await _storage.delete(key: 'access_token');
     await _storage.delete(key: 'refresh_token');
   }
 
-  Future<bool> _tryRefresh() async {
+  Future<bool> _tryRefresh() {
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) return inFlight;
+    final future = _performRefresh();
+    _refreshInFlight = future;
+    future
+        .whenComplete(() => _refreshInFlight = null)
+        .catchError((_) => false);
+    return future;
+  }
+
+  Future<bool> _performRefresh() async {
     final refreshToken = await _storage.read(key: 'refresh_token');
     if (refreshToken == null || refreshToken.isEmpty) return false;
     try {

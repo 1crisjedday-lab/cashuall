@@ -178,8 +178,12 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
+    final refreshToken = await _client.getRefreshToken();
     try {
-      await _client.dio.post('/auth/logout');
+      await _client.dio.post(
+        '/auth/logout',
+        data: refreshToken == null ? null : {'refresh_token': refreshToken},
+      );
     } catch (_) {}
     await _client.clearTokens();
     await LocalDatabase.instance.clearAll();
