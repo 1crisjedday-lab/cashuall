@@ -24,11 +24,21 @@ import '../models/inventory_models.dart';
 import '../providers/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authProvider);
+  final refreshListenable = ValueNotifier<int>(0);
+
+  ref.listen<AuthState>(authProvider, (previous, next) {
+    if (previous?.isInitializing != next.isInitializing ||
+        previous?.isAuthenticated != next.isAuthenticated) {
+      refreshListenable.value++;
+    }
+  });
+  ref.onDispose(refreshListenable.dispose);
 
   return GoRouter(
     initialLocation: '/splash',
+    refreshListenable: refreshListenable,
     redirect: (context, state) {
+      final auth = ref.read(authProvider);
       if (auth.isInitializing) return null;
       final loc = state.matchedLocation;
       final isAuthRoute =
