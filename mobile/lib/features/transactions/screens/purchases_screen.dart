@@ -11,12 +11,11 @@ import '../../../widgets/app_card.dart';
 
 class _PurchaseCartItem {
   final ProductModel product;
-  int quantity;
+  int quantity = 1;
   double unitCost;
 
   _PurchaseCartItem({
     required this.product,
-    this.quantity = 1,
     required this.unitCost,
   });
 

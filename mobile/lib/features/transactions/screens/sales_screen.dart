@@ -12,12 +12,11 @@ import '../../../widgets/offline_sync_banner.dart';
 
 class _SaleCartItem {
   final ProductModel product;
-  int quantity;
+  int quantity = 1;
   double unitPrice;
 
   _SaleCartItem({
     required this.product,
-    this.quantity = 1,
     required this.unitPrice,
   });
 
