@@ -129,6 +129,8 @@ flutter pub get
 flutter run
 # Dispositivo físico Android en la misma red Wi-Fi:
 flutter run --dart-define=API_BASE_URL=http://TU_IP_LOCAL:8000/api/v1
+# APK de depuración:
+flutter build apk --debug
 ```
 
 ### Demo en Flutter Web
@@ -180,6 +182,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 
 - **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
 - **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
+- **Android**: compila un APK de depuración (`flutter build apk --debug`) y lo publica como artefacto `inventario-ia-debug-apk`.
 
 ---
 
