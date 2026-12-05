@@ -178,6 +178,14 @@ flutter test
 
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada push y pull request a `main`:
 
-- **Backend**: instala `backend/requirements.txt` y ejecuta `pytest -q`.
-- **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos` y `flutter test`.
+- **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
+- **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
+
+---
+
+## 11. Demo
+
+- **Credenciales sintéticas**: `demo@bodegasanmartin.pe` / `Demo1234!`
+- **Guion paso a paso**: [`docs/guion-demo.md`](docs/guion-demo.md)
+- Si la base está vacía, pulsa **Preparar cuenta demo** en el login o ejecuta `POST /api/v1/auth/demo-seed` (solo con `APP_ENV=development` y `DEBUG=true`).
 
