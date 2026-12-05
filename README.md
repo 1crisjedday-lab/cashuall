@@ -181,6 +181,7 @@ flutter test
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada push y pull request a `main`:
 
 - **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
+- **Postgres**: levanta PostgreSQL 16, valida `upgrade head` / `downgrade base` / `upgrade head`, siembra la cuenta demo y prueba login, rotación de refresh tokens, detección de reutilización y logout contra la base real.
 - **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
 - **Android**: compila un APK de depuración (`flutter build apk --debug`) y lo publica como artefacto `inventario-ia-debug-apk`.
 
