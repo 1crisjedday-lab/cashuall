@@ -75,6 +75,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
    - Si se reutiliza un refresh token ya rotado, el backend responde `401`.
    - Los endpoints de autenticación tienen **rate limiting** configurable (`RATE_LIMIT_*`). Es por IP y por proceso; si despliegas varios workers, cada uno mantiene su propio contador.
    - Activa `TRUST_PROXY_HEADERS=true` solo si el backend está detrás de un proxy confiable que reescribe las cabeceras de reenvío.
+   - En producción define `APP_ENV=production`, `DEBUG=false` y un `JWT_SECRET_KEY` aleatorio de al menos 32 caracteres. El backend **rechaza arrancar** con `DEBUG=true` o con el secreto de ejemplo, y el endpoint de datos demo queda deshabilitado.
 
 ---
 
@@ -138,7 +139,7 @@ flutter build web
 python -m http.server 8080 --directory build/web
 ```
 
-Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost:8000`). La app usa por defecto `http://localhost:8000/api/v1`; para apuntar a otro backend:
+Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost:8000`). Si la base está vacía, pulsa **Preparar cuenta demo** en el login (endpoint `POST /api/v1/auth/demo-seed`, disponible solo con `APP_ENV=development` y `DEBUG=true`). La app usa por defecto `http://localhost:8000/api/v1`; para apuntar a otro backend:
 
 ```bash
 flutter build web --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1

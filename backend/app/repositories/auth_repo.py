@@ -49,7 +49,11 @@ class AuthRepository:
         return self.db.scalar(select(Business).where(Business.id == business_id))
 
     def get_refresh_token(self, jti: str) -> Optional[RefreshToken]:
-        return self.db.scalar(select(RefreshToken).where(RefreshToken.jti == jti))
+        return self.db.scalar(
+            select(RefreshToken)
+            .where(RefreshToken.jti == jti)
+            .with_for_update()
+        )
 
     def revoke_all_refresh_tokens(
         self, user_id: int, when: Optional[datetime] = None

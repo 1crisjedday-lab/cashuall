@@ -133,7 +133,9 @@ def logout(
 @router.post("/demo-seed")
 def trigger_demo_seed(db: Session = Depends(get_db)):
     settings = get_settings()
-    if not settings.DEBUG:
-        raise ForbiddenError("La carga de datos demo solo está disponible en modo desarrollo.")
+    if settings.APP_ENV not in ("development", "test") or not settings.DEBUG:
+        raise ForbiddenError(
+            "La carga de datos demo solo está disponible en desarrollo."
+        )
     return seed_demo_data(db)
 

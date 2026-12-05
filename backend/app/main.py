@@ -2,13 +2,32 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_router
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
 
 
+def _validate_production_settings(settings: Settings) -> None:
+    if settings.APP_ENV != "production":
+        return
+    insecure_secrets = {
+        "dev-only-secret-change-in-production-32chars",
+        "CAMBIAR_ESTE_SECRETO_EN_PRODUCCION_32_CHARS_MIN",
+    }
+    if settings.DEBUG:
+        raise RuntimeError("DEBUG debe estar desactivado en producción.")
+    if (
+        settings.JWT_SECRET_KEY in insecure_secrets
+        or len(settings.JWT_SECRET_KEY) < 32
+    ):
+        raise RuntimeError(
+            "Configura un JWT_SECRET_KEY seguro (mínimo 32 caracteres) en producción."
+        )
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
+    _validate_production_settings(settings)
     setup_logging(debug=settings.DEBUG)
 
     app = FastAPI(

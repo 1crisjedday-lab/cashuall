@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "Proyecto Inventario IA"
     APP_ENV: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
 
     DATABASE_URL: str = (
