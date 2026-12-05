@@ -182,3 +182,54 @@ jobs:
           assert after.status_code == 401, after.text
           print("PostgreSQL auth smoke OK")
           PY
+
+  docker:
+    name: Docker Compose (stack demo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare env
+        run: cp .env.example .env
+      - name: Validate compose file
+        run: docker compose config -q
+      - name: Build and start stack
+        run: docker compose up -d --build
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --no-color --tail=200
+          exit 1
+      - name: Seed demo via endpoint
+        run: |
+          curl -sf -X POST http://127.0.0.1:8000/api/v1/auth/demo-seed
+      - name: Smoke auth in Docker
+        run: |
+          set -euo pipefail
+          base=http://127.0.0.1:8000/api/v1
+          login=$(curl -sf -X POST "$base/auth/login" -H 'Content-Type: application/json' -d '{"email":"demo@bodegasanmartin.pe","password":"Demo1234!"}')
+          old=$(echo "$login" | jq -r '.refresh_token')
+          access=$(echo "$login" | jq -r '.access_token')
+          test -n "$old" && test "$old" != "null"
+          test -n "$access" && test "$access" != "null"
+          first=$(curl -sf -X POST "$base/auth/refresh" -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$old\"}")
+          new=$(echo "$first" | jq -r '.refresh_token')
+          new_access=$(echo "$first" | jq -r '.access_token')
+          test -n "$new" && test "$new" != "null" && test "$new" != "$old"
+          reuse=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/auth/refresh" -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$old\"}")
+          test "$reuse" = "401"
+          logout=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/auth/logout" -H "Authorization: Bearer $new_access" -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$new\"}")
+          test "$logout" = "200"
+          after=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/auth/refresh" -H 'Content-Type: application/json' -d "{\"refresh_token\":\"$new\"}")
+          test "$after" = "401"
+          echo "Docker Compose auth smoke OK"
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

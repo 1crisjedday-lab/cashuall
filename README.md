@@ -182,6 +182,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 
 - **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
 - **Postgres**: levanta PostgreSQL 16, valida `upgrade head` / `downgrade base` / `upgrade head`, siembra la cuenta demo y prueba login, rotación de refresh tokens, detección de reutilización y logout contra la base real.
+- **Docker**: construye y levanta el stack de `docker-compose.yml` (PostgreSQL 16 + API), espera `/health`, siembra la demo y repite el smoke de auth dentro de los contenedores.
 - **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
 - **Android**: compila un APK de depuración (`flutter build apk --debug`) y lo publica como artefacto `inventario-ia-debug-apk`.
 
