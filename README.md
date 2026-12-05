@@ -1,6 +1,8 @@
 # Proyecto Inventario IA
 
-Sistema móvil inteligente (Android) con backend REST en FastAPI, base de datos PostgreSQL, asistente conversacional e interpretación de facturas con **Google Gemini API**, OCR/escáner con **Google ML Kit**, y predicción de demanda con **Scikit-learn**, orientado a pequeños negocios, bodegas y tiendas de barrio en Perú (moneda predeterminada `S/`).
+[![CI](https://github.com/1crisjedday-lab/cashuall/actions/workflows/ci.yml/badge.svg)](https://github.com/1crisjedday-lab/cashuall/actions/workflows/ci.yml)
+
+Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en FastAPI, base de datos PostgreSQL, asistente conversacional e interpretación de facturas con **Google Gemini API**, OCR/escáner con **Google ML Kit**, y predicción de demanda con **Scikit-learn**, orientado a pequeños negocios, bodegas y tiendas de barrio en Perú (moneda predeterminada `S/`).
 
 ---
 
@@ -22,8 +24,9 @@ Sistema móvil inteligente (Android) con backend REST en FastAPI, base de datos 
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   └── tests/                # Pruebas unitarias y de integración con Pytest
-├── mobile/                   # Aplicación Flutter Android (Material Design 3, verde esmeralda)
+├── mobile/                   # Aplicación Flutter Android + Web demo (Material Design 3, verde esmeralda)
 │   ├── android/              # Manifiesto y permisos (cámara, red)
+│   ├── web/                  # Soporte Flutter Web para la demo en navegador
 │   ├── lib/
 │   │   ├── config/           # URL base del API (sin claves privadas)
 │   │   ├── core/             # Tema M3, Dio + refresh JWT, SQLite offline, formateadores S/
@@ -67,6 +70,11 @@ Sistema móvil inteligente (Android) con backend REST en FastAPI, base de datos 
 2. Edita `.env` con tus credenciales locales de PostgreSQL y una clave secreta JWT segura.
 3. **Seguridad**: La variable `GEMINI_API_KEY` vive **exclusivamente** en el backend (`.env`). Nunca la coloques dentro de `/mobile`.
    - Si `GEMINI_API_KEY` está vacía, el backend activa automáticamente un **modo de demostración claramente identificado** (`demo_local_db` para el asistente usando consultas reales a PostgreSQL, y `demo_regex_parser` para facturas OCR).
+4. **Sesiones y límites de intentos**:
+   - Los refresh tokens se **rotan** en cada uso y se **revocan** al cerrar sesión o al cambiar/restablecer la contraseña.
+   - Si se reutiliza un refresh token ya rotado, el backend responde `401`.
+   - Los endpoints de autenticación tienen **rate limiting** configurable (`RATE_LIMIT_*`). Es por IP y por proceso; si despliegas varios workers, cada uno mantiene su propio contador.
+   - Activa `TRUST_PROXY_HEADERS=true` solo si el backend está detrás de un proxy confiable que reescribe las cabeceras de reenvío.
 
 ---
 
@@ -122,6 +130,20 @@ flutter run
 flutter run --dart-define=API_BASE_URL=http://TU_IP_LOCAL:8000/api/v1
 ```
 
+### Demo en Flutter Web
+
+```bash
+cd mobile
+flutter build web
+python -m http.server 8080 --directory build/web
+```
+
+Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost:8000`). La app usa por defecto `http://localhost:8000/api/v1`; para apuntar a otro backend:
+
+```bash
+flutter build web --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1
+```
+
 ---
 
 ## 8. Integración de Gemini y ML
@@ -143,7 +165,18 @@ cd backend
 ### Móvil (Flutter)
 ```bash
 cd mobile
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 ```
+
+> `--no-fatal-infos` mantiene los warnings como errores, pero permite los avisos de deprecación que reportan versiones recientes del SDK. Es el mismo comando que usa el CI.
+
+---
+
+## 10. Integración Continua
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada push y pull request a `main`:
+
+- **Backend**: instala `backend/requirements.txt` y ejecuta `pytest -q`.
+- **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos` y `flutter test`.
 
