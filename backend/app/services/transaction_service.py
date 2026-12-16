@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import InsufficientStockError, NotFoundError, ValidationDomainError
 from app.core.security import AuthContext
+from app.models.inventory import Product
 from app.models.transactions import (
     InventoryMovement,
     Purchase,
@@ -45,6 +46,13 @@ class TransactionService:
 
         sale_dt = data.sale_date or datetime.now(timezone.utc)
         total = Decimal("0.00")
+        locked_products: dict[int, Product] = {}
+        for product_id in sorted({item.product_id for item in data.items}):
+            product = self.inv_repo.get_product(
+                auth.business_id, product_id, for_update=True
+            )
+            if product:
+                locked_products[product_id] = product
 
         sale = Sale(
             business_id=auth.business_id,
@@ -61,7 +69,7 @@ class TransactionService:
 
         # Agrupar validación por producto dentro de la transacción
         for item in data.items:
-            product = self.inv_repo.get_product(auth.business_id, item.product_id)
+            product = locked_products.get(item.product_id)
             if not product or not product.is_active:
                 self.db.rollback()
                 raise NotFoundError(
@@ -129,6 +137,13 @@ class TransactionService:
 
         purchase_dt = data.purchase_date or datetime.now(timezone.utc)
         total = Decimal("0.00")
+        locked_products: dict[int, Product] = {}
+        for product_id in sorted({item.product_id for item in data.items}):
+            product = self.inv_repo.get_product(
+                auth.business_id, product_id, for_update=True
+            )
+            if product:
+                locked_products[product_id] = product
 
         purchase = Purchase(
             business_id=auth.business_id,
@@ -146,7 +161,7 @@ class TransactionService:
         self.db.flush()
 
         for item in data.items:
-            product = self.inv_repo.get_product(auth.business_id, item.product_id)
+            product = locked_products.get(item.product_id)
             if not product:
                 self.db.rollback()
                 raise NotFoundError(

@@ -174,7 +174,9 @@ class InventoryService:
     def adjust_stock(
         self, auth: AuthContext, product_id: int, data: StockAdjustmentRequest
     ) -> ProductOut:
-        product = self.repo.get_product(auth.business_id, product_id)
+        product = self.repo.get_product(
+            auth.business_id, product_id, for_update=True
+        )
         if not product:
             raise NotFoundError("Producto no encontrado.")
 

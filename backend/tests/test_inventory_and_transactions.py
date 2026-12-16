@@ -94,3 +94,78 @@ def test_product_crud_sales_purchases_stock_alerts_and_dedup(client):
     assert dash["today_sales_count"] == 2
     assert dash["active_products"] == 1
 
+
+
+def test_get_product_for_update_compiles_row_lock():
+    from sqlalchemy.dialects import postgresql
+
+    from app.repositories.inventory_repo import InventoryRepository
+
+    class _FakeSession:
+        def __init__(self):
+            self.statements = []
+
+        def scalar(self, stmt):
+            self.statements.append(stmt)
+            return None
+
+    session = _FakeSession()
+    repo = InventoryRepository(session)
+    repo.get_product(1, 2)
+    repo.get_product(1, 2, for_update=True)
+
+    plain_sql = str(session.statements[0].compile(dialect=postgresql.dialect()))
+    locked_sql = str(session.statements[1].compile(dialect=postgresql.dialect()))
+    assert "FOR UPDATE" not in plain_sql
+    assert "FOR UPDATE" in locked_sql
+
+
+def test_stock_mutations_lock_product_rows(client, monkeypatch):
+    from app.repositories.inventory_repo import InventoryRepository
+
+    locked_calls = []
+    original = InventoryRepository.get_product
+
+    def spy(self, business_id, product_id, *, for_update=False):
+        if for_update:
+            locked_calls.append(product_id)
+        return original(self, business_id, product_id, for_update=for_update)
+
+    monkeypatch.setattr(InventoryRepository, "get_product", spy)
+
+    reg = register_business_user(client, "lock@bodega.pe", "Bodega Bloqueo")
+    headers = auth_headers(reg["access_token"])
+    product = client.post(
+        "/api/v1/products",
+        headers=headers,
+        json={
+            "name": "Arroz 1kg",
+            "purchase_price": 4.0,
+            "sale_price": 5.0,
+            "stock_quantity": 10,
+            "min_stock": 5,
+        },
+    ).json()
+    pid = product["id"]
+
+    sale = client.post(
+        "/api/v1/sales",
+        headers=headers,
+        json={"items": [{"product_id": pid, "quantity": 2}]},
+    )
+    assert sale.status_code == 201
+
+    purchase = client.post(
+        "/api/v1/purchases",
+        headers=headers,
+        json={"items": [{"product_id": pid, "quantity": 3, "unit_cost": 4.0}]},
+    )
+    assert purchase.status_code == 201
+
+    adjustment = client.post(
+        f"/api/v1/products/{pid}/adjust",
+        headers=headers,
+        json={"quantity_delta": 1, "reason": "Conteo físico"},
+    )
+    assert adjustment.status_code == 200
+    assert locked_calls.count(pid) == 3

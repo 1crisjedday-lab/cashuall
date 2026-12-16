@@ -73,12 +73,17 @@ class InventoryRepository:
 
         return list(self.db.scalars(stmt.order_by(Product.name.asc())))
 
-    def get_product(self, business_id: int, product_id: int) -> Optional[Product]:
-        return self.db.scalar(
-            select(Product)
-            .options(joinedload(Product.category))
-            .where(Product.id == product_id, Product.business_id == business_id)
+    def get_product(
+        self, business_id: int, product_id: int, *, for_update: bool = False
+    ) -> Optional[Product]:
+        stmt = select(Product).where(
+            Product.id == product_id, Product.business_id == business_id
         )
+        if for_update:
+            stmt = stmt.with_for_update()
+        else:
+            stmt = stmt.options(joinedload(Product.category))
+        return self.db.scalar(stmt)
 
     def get_product_by_barcode(self, business_id: int, barcode: str) -> Optional[Product]:
         return self.db.scalar(
