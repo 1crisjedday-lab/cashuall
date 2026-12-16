@@ -43,7 +43,8 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
       _notFound = false;
     });
     try {
-      final prod = await ref.read(inventoryRepositoryProvider).lookupBarcode(trimmed);
+      final prod =
+          await ref.read(inventoryRepositoryProvider).lookupBarcode(trimmed);
       if (mounted) {
         setState(() {
           _foundProduct = prod;
@@ -65,15 +66,7 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
     final currency = ref.watch(authProvider).session?.business.currency ?? 'S/';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Escáner de productos'),
-        actions: [
-          IconButton(
-            onPressed: () => _scannerCtrl.toggleTorch(),
-            icon: const Icon(Icons.flash_on_outlined),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Escáner de productos')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -85,6 +78,28 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
                 children: [
                   MobileScanner(
                     controller: _scannerCtrl,
+                    errorBuilder: (context, error, child) => Container(
+                      color: AppTheme.textPrimary,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(18),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.no_photography_outlined,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'No se pudo iniciar la cámara. Revisa los permisos y tu conexión a internet (el escáner web usa ZXing). También puedes ingresar el código manualmente.',
+                            textAlign: TextAlign.center,
+                            style:
+                                TextStyle(color: Colors.white, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
                     onDetect: (capture) {
                       final raw = capture.barcodes.firstOrNull?.rawValue;
                       if (raw != null && raw != _lastCode) {
@@ -97,7 +112,8 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
                       width: 220,
                       height: 110,
                       decoration: BoxDecoration(
-                        border: Border.all(color: AppTheme.emeraldPrimary, width: 2.5),
+                        border: Border.all(
+                            color: AppTheme.emeraldPrimary, width: 2.5),
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
@@ -105,6 +121,11 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'El escáner de cámara requiere permiso de cámara e internet. Si no está disponible, ingresa el código manualmente.',
+            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 14),
           Row(
@@ -123,7 +144,8 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
               SizedBox(
                 width: 96,
                 child: FilledButton(
-                  onPressed: _searching ? null : () => _lookup(_manualCtrl.text),
+                  onPressed:
+                      _searching ? null : () => _lookup(_manualCtrl.text),
                   child: const Text('Buscar'),
                 ),
               ),
@@ -138,7 +160,8 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.check_circle, color: AppTheme.emeraldPrimary),
+                      const Icon(Icons.check_circle,
+                          color: AppTheme.emeraldPrimary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -214,4 +237,3 @@ class _ProductScannerScreenState extends ConsumerState<ProductScannerScreen> {
     );
   }
 }
-

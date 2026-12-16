@@ -152,7 +152,9 @@ Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost
 flutter build web --release --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1
 ```
 
-> La lectura de facturas se realiza pegando el texto y usando la interpretación con IA (no requiere cámara ni app Android). El escáner de códigos de barras usa ZXing en web (requiere internet). La exportación CSV usa la Web Share API con descarga de respaldo en el navegador.
+> La lectura de facturas se realiza pegando el texto y usando la interpretación con IA (no requiere cámara ni app Android). El escáner de códigos de barras usa ZXing en web (requiere internet); si la cámara o ZXing no están disponibles, permite ingresar el código manualmente. La exportación CSV usa la Web Share API con descarga de respaldo en el navegador.
+>
+> En producción sirve la app por HTTPS (la cámara y `flutter_secure_storage` lo requieren) y agrega su origen exacto a `CORS_ORIGINS` en el backend.
 
 ---
 
