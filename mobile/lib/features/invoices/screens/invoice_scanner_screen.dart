@@ -1,15 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../models/intelligence_models.dart';
 import '../../../models/inventory_models.dart';
 import '../../../providers/app_providers.dart';
-import '../../../services/ocr_service.dart';
 import '../../../widgets/app_card.dart';
 
 class InvoiceScannerScreen extends ConsumerStatefulWidget {
@@ -21,8 +17,6 @@ class InvoiceScannerScreen extends ConsumerStatefulWidget {
 }
 
 class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
-  final ImagePicker _picker = ImagePicker();
-  final OcrService _ocr = OcrService();
   final TextEditingController _ocrCtrl = TextEditingController();
   final TextEditingController _supplierCtrl = TextEditingController();
   final TextEditingController _invoiceCtrl = TextEditingController();
@@ -40,38 +34,16 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
     super.dispose();
   }
 
-  Future<void> _captureAndRecognize(ImageSource source) async {
-    final picked = await _picker.pickImage(source: source, imageQuality: 85);
-    if (picked == null) return;
-    setState(() => _processing = true);
-    try {
-      final text = await _ocr.extractTextFromImage(File(picked.path));
-      _ocrCtrl.text = text;
-      if (text.length < 5) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'No se detectó texto legible. Intenta con mejor iluminación o ingresa los datos manualmente.'),
-            ),
-          );
-        }
-        return;
-      }
-      await _interpretOcrText();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error OCR: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _processing = false);
-    }
-  }
-
   Future<void> _interpretOcrText() async {
     final text = _ocrCtrl.text.trim();
-    if (text.length < 5) return;
+    if (text.length < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pega el texto de la factura (mínimo 5 caracteres).'),
+        ),
+      );
+      return;
+    }
     setState(() => _processing = true);
     try {
       final res = await ref
@@ -128,7 +100,8 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Compra confirmada y stock actualizado correctamente.'),
+            content:
+                Text('Compra confirmada y stock actualizado correctamente.'),
           ),
         );
         context.pop();
@@ -145,10 +118,11 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = ref.watch(productsProvider).valueOrNull?.products ?? <ProductModel>[];
+    final products =
+        ref.watch(productsProvider).valueOrNull?.products ?? <ProductModel>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Escáner inteligente de facturas')),
+      appBar: AppBar(title: const Text('Lector inteligente de facturas')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -157,39 +131,25 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  '1. Captura o pega el texto de la factura',
+                  '1. Pega el texto de la factura',
                   style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _processing
-                            ? null
-                            : () => _captureAndRecognize(ImageSource.camera),
-                        icon: const Icon(Icons.camera_alt_outlined),
-                        label: const Text('Cámara'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _processing
-                            ? null
-                            : () => _captureAndRecognize(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Galería'),
-                      ),
-                    ),
-                  ],
+                const Text(
+                  'Copia el texto de tu factura o comprobante y pégalo aquí. La IA identificará proveedor, comprobante e ítems para que los revises antes de guardar.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _ocrCtrl,
-                  maxLines: 4,
+                  maxLines: 6,
                   decoration: const InputDecoration(
-                    labelText: 'Texto OCR extraído (puedes editarlo)',
+                    labelText: 'Texto de la factura',
+                    hintText:
+                        'Ej.: DISTRIBUIDORA ANDINA\nF001-123\nArroz 1kg 6 x 4.50 ...',
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -226,7 +186,8 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
                 children: [
                   const Text(
                     '2. Revisa y corrige antes de guardar',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    style:
+                        TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -236,7 +197,8 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _invoiceCtrl,
-                    decoration: const InputDecoration(labelText: 'N° de comprobante'),
+                    decoration:
+                        const InputDecoration(labelText: 'N° de comprobante'),
                   ),
                   const SizedBox(height: 14),
                   ..._editableItems.asMap().entries.map((entry) {
@@ -257,25 +219,28 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
                               Expanded(
                                 child: Text(
                                   item.rawName,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
                                 ),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.close, size: 18),
-                                onPressed: () =>
-                                    setState(() => _editableItems.removeAt(idx)),
+                                onPressed: () => setState(
+                                    () => _editableItems.removeAt(idx)),
                               ),
                             ],
                           ),
                           DropdownButtonFormField<int?>(
-                            value: products.any((p) => p.id == item.matchedProductId)
+                            value: products
+                                    .any((p) => p.id == item.matchedProductId)
                                 ? item.matchedProductId
                                 : null,
                             decoration: const InputDecoration(
                                 labelText: 'Producto en tu inventario'),
                             items: [
                               const DropdownMenuItem(
-                                  value: null, child: Text('Seleccionar producto...')),
+                                  value: null,
+                                  child: Text('Seleccionar producto...')),
                               ...products.map((p) => DropdownMenuItem(
                                     value: p.id,
                                     child: Text(p.name),
@@ -291,8 +256,8 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
                                 child: TextFormField(
                                   initialValue: item.quantity.toString(),
                                   keyboardType: TextInputType.number,
-                                  decoration:
-                                      const InputDecoration(labelText: 'Cantidad'),
+                                  decoration: const InputDecoration(
+                                      labelText: 'Cantidad'),
                                   onChanged: (v) => item.quantity =
                                       int.tryParse(v) ?? item.quantity,
                                 ),
@@ -332,4 +297,3 @@ class _InvoiceScannerScreenState extends ConsumerState<InvoiceScannerScreen> {
     );
   }
 }
-

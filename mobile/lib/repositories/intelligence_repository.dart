@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -61,10 +61,11 @@ class IntelligenceRepository {
     }
   }
 
-  Future<List<ChatMessageModel>> getConversationMessages(int conversationId) async {
+  Future<List<ChatMessageModel>> getConversationMessages(
+      int conversationId) async {
     try {
-      final res =
-          await _client.dio.get('/assistant/conversations/$conversationId/messages');
+      final res = await _client.dio
+          .get('/assistant/conversations/$conversationId/messages');
       return (res.data as List<dynamic>)
           .map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -73,13 +74,14 @@ class IntelligenceRepository {
     }
   }
 
-  Future<({
-    int conversationId,
-    ChatMessageModel userMessage,
-    ChatMessageModel assistantMessage,
-    String mode,
-    List<String> suggestedQuestions,
-  })> sendChatMessage(String message, {int? conversationId}) async {
+  Future<
+      ({
+        int conversationId,
+        ChatMessageModel userMessage,
+        ChatMessageModel assistantMessage,
+        String mode,
+        List<String> suggestedQuestions,
+      })> sendChatMessage(String message, {int? conversationId}) async {
     try {
       final res = await _client.dio.post('/assistant/chat', data: {
         'message': message,
@@ -113,10 +115,13 @@ class IntelligenceRepository {
     }
   }
 
-  Future<InvoiceInterpretModel> interpretInvoiceImage(File imageFile) async {
+  Future<InvoiceInterpretModel> interpretInvoiceImage(
+    Uint8List imageBytes, {
+    String filename = 'factura.jpg',
+  }) async {
     try {
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(imageFile.path),
+        'file': MultipartFile.fromBytes(imageBytes, filename: filename),
       });
       final res = await _client.dio.post(
         '/invoices/interpret-image',
@@ -129,7 +134,8 @@ class IntelligenceRepository {
     }
   }
 
-  Future<ReportsSummaryModel> getReportsSummary({String period = 'weekly'}) async {
+  Future<ReportsSummaryModel> getReportsSummary(
+      {String period = 'weekly'}) async {
     try {
       final res = await _client.dio.get(
         '/reports/summary',
@@ -143,7 +149,8 @@ class IntelligenceRepository {
 
   Future<String> downloadInventoryCsv() async {
     try {
-      final res = await _client.dio.get<String>('/reports/export/inventory.csv');
+      final res =
+          await _client.dio.get<String>('/reports/export/inventory.csv');
       return res.data ?? '';
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
@@ -211,4 +218,3 @@ class IntelligenceRepository {
     }
   }
 }
-

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/1crisjedday-lab/cashuall/actions/workflows/ci.yml/badge.svg)](https://github.com/1crisjedday-lab/cashuall/actions/workflows/ci.yml)
 
-Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en FastAPI, base de datos PostgreSQL, asistente conversacional e interpretación de facturas con **Google Gemini API**, OCR/escáner con **Google ML Kit**, y predicción de demanda con **Scikit-learn**, orientado a pequeños negocios, bodegas y tiendas de barrio en Perú (moneda predeterminada `S/`).
+Aplicación web inteligente (Flutter Web) con backend REST en FastAPI, base de datos PostgreSQL, asistente conversacional e interpretación de facturas con **Google Gemini API**, escáner de códigos en el navegador y predicción de demanda con **Scikit-learn**, orientada a pequeños negocios, bodegas y tiendas de barrio en Perú (moneda predeterminada `S/`).
 
 ---
 
@@ -24,18 +24,16 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   └── tests/                # Pruebas unitarias y de integración con Pytest
-├── mobile/                   # Aplicación Flutter Android + Web demo (Material Design 3, verde esmeralda)
-│   ├── android/              # Manifiesto y permisos (cámara, red)
-│   ├── web/                  # Soporte Flutter Web para la demo en navegador
+├── mobile/                   # Aplicación Flutter Web (Material Design 3, verde esmeralda)
+│   ├── web/                  # Soporte Flutter Web
 │   ├── lib/
 │   │   ├── config/           # URL base del API (sin claves privadas)
-│   │   ├── core/             # Tema M3, Dio + refresh JWT, SQLite offline, formateadores S/
+│   │   ├── core/             # Tema M3, Dio + refresh JWT, almacenamiento offline en memoria, formateadores S/
 │   │   ├── features/         # 18 pantallas funcionales por módulo
 │   │   ├── models/           # Modelos tipados
 │   │   ├── navigation/       # GoRouter con guards + barra inferior de 5 secciones
 │   │   ├── providers/        # Riverpod state management
 │   │   ├── repositories/     # Repositorios conectados al backend y fallback offline
-│   │   ├── services/         # Google ML Kit OCR en dispositivo
 │   │   └── widgets/          # Componentes UI reutilizables y gráficos fl_chart
 │   └── test/
 ├── .env.example              # Plantilla de variables de entorno (sin credenciales reales)
@@ -47,7 +45,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 
 ## 2. Tecnologías Utilizadas
 
-- **Aplicación Móvil (`/mobile`)**: Flutter, Dart, Material Design 3, Riverpod, GoRouter, Dio, `flutter_secure_storage`, `sqflite` (operación offline y cola de sincronización), `mobile_scanner`, `google_mlkit_text_recognition`, `fl_chart`, `share_plus`.
+- **Aplicación Web (`/mobile`)**: Flutter Web, Dart, Material Design 3, Riverpod, GoRouter, Dio, `flutter_secure_storage`, `mobile_scanner` (ZXing en web), `fl_chart`, `share_plus` (Web Share API con descarga de respaldo).
 - **Backend (`/backend`)**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2, PyJWT, bcrypt, `google-genai`, Scikit-learn, Pandas, NumPy.
 - **Base de Datos**: PostgreSQL 16 + Alembic.
 - **Rate limiting compartido (opcional)**: Redis 7 + `redis-py` (`REDIS_URL`), incluido en `docker-compose.yml`.
@@ -57,7 +55,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 ## 3. Requisitos Previos
 
 - **Backend**: Python 3.12+ (verificado en 3.14.7) y PostgreSQL 16 (o Docker Desktop).
-- **Móvil**: Flutter SDK 3.22+ y Android SDK (API 21+, Android Studio / emulador o dispositivo físico).
+- **Web**: Flutter SDK 3.22+ con soporte web habilitado y un navegador moderno (Chrome, Edge o Firefox).
 - **Opcional**: Redis 7 para compartir el rate limiting entre workers (Docker Compose ya lo incluye) y una API Key de Google Gemini (`GEMINI_API_KEY`) obtenida desde Google AI Studio.
 
 ---
@@ -70,7 +68,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
    ```
 2. Edita `.env` con tus credenciales locales de PostgreSQL y una clave secreta JWT segura.
 3. **Seguridad**: La variable `GEMINI_API_KEY` vive **exclusivamente** en el backend (`.env`). Nunca la coloques dentro de `/mobile`.
-   - Si `GEMINI_API_KEY` está vacía, el backend activa automáticamente un **modo de demostración claramente identificado** (`demo_local_db` para el asistente usando consultas reales a PostgreSQL, y `demo_regex_parser` para facturas OCR).
+   - Si `GEMINI_API_KEY` está vacía, el backend activa automáticamente un **modo de demostración claramente identificado** (`demo_local_db` para el asistente usando consultas reales a PostgreSQL, y `demo_regex_parser` para texto de facturas).
 4. **Sesiones y límites de intentos**:
    - Los refresh tokens se **rotan** en cada uso y se **revocan** al cerrar sesión o al cambiar/restablecer la contraseña.
    - Si se reutiliza un refresh token ya rotado, el backend responde `401` y revoca todas las sesiones activas del usuario.
@@ -126,39 +124,42 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ---
 
-## 7. Ejecución de la Aplicación Móvil (Flutter)
+## 7. Ejecución de la Aplicación Web (Flutter)
 
 ```bash
 cd mobile
 flutter pub get
-# Emulador Android (10.0.2.2 apunta al localhost del equipo):
-flutter run
-# Dispositivo físico Android en la misma red Wi-Fi:
-flutter run --dart-define=API_BASE_URL=http://TU_IP_LOCAL:8000/api/v1
-# APK de depuración:
-flutter build apk --debug
+flutter run -d chrome
 ```
 
-### Demo en Flutter Web
+La app usa por defecto `http://localhost:8000/api/v1`. Para apuntar a otro backend:
+
+```bash
+flutter run -d chrome --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1
+```
+
+### Build para demo
 
 ```bash
 cd mobile
-flutter build web
+flutter build web --release
 python -m http.server 8080 --directory build/web
 ```
 
-Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost:8000`). Si la base está vacía, pulsa **Preparar cuenta demo** en el login (endpoint `POST /api/v1/auth/demo-seed`, disponible solo con `APP_ENV=development` y `DEBUG=true`). La app usa por defecto `http://localhost:8000/api/v1`; para apuntar a otro backend:
+Abre `http://localhost:8080/#/login` (el backend debe estar en `http://localhost:8000`). Si la base está vacía, pulsa **Preparar cuenta demo** en el login (endpoint `POST /api/v1/auth/demo-seed`, disponible solo con `APP_ENV=development` y `DEBUG=true`). Para apuntar el build a otro backend:
 
 ```bash
-flutter build web --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1
+flutter build web --release --dart-define=API_BASE_URL=http://MI_SERVIDOR:8000/api/v1
 ```
+
+> La lectura de facturas se realiza pegando el texto y usando la interpretación con IA (no requiere cámara ni app Android). El escáner de códigos de barras usa ZXing en web (requiere internet). La exportación CSV usa la Web Share API con descarga de respaldo en el navegador.
 
 ---
 
 ## 8. Integración de Gemini y ML
 
 - **Asistente Virtual (`/api/v1/assistant/chat`)**: Usa `google-genai` (`gemini-3.7-flash` configurable en `GEMINI_MODEL`) con **function/tool calling** conectado a consultas reales de la base de datos del negocio autenticado (stock disponible, productos por agotarse, ventas del día, top vendidos, baja rotación). Nunca inventa cifras.
-- **Lector Inteligente de Facturas (`/api/v1/invoices/interpret-text` e `/interpret-image`)**: ML Kit realiza OCR en el móvil, el backend estructura proveedor, comprobante e ítems asociándolos al catálogo real, y **exige confirmación del usuario** antes de registrar la compra.
+- **Lector Inteligente de Facturas (`/api/v1/invoices/interpret-text` e `/interpret-image`)**: En la app web se pega el texto de la factura; el backend estructura proveedor, comprobante e ítems asociándolos al catálogo real, y **exige confirmación del usuario** antes de registrar la compra. El endpoint de imagen sigue disponible para integraciones que envíen una imagen.
 - **Predicción de Demanda (`/api/v1/predictions`)**: Compara un baseline de promedio móvil (7 días) frente a modelos de `scikit-learn` (`Ridge` y `GradientBoostingRegressor` con variables de rezago y estacionalidad semanal) usando **MAE** y **RMSE**. Rechaza generar predicciones cuando no hay historial mínimo (`MIN_DAYS_FOR_ML_FORECAST`), distingue estimaciones de valores reales y marca explícitamente si se usaron datos sintéticos (`uses_synthetic_data`).
 
 ---
@@ -171,7 +172,7 @@ cd backend
 .\.venv\Scripts\pytest.exe -v
 ```
 
-### Móvil (Flutter)
+### Web (Flutter)
 ```bash
 cd mobile
 flutter analyze --no-fatal-infos
@@ -189,8 +190,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 - **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
 - **Postgres**: levanta PostgreSQL 16, valida `upgrade head` / `downgrade base` / `upgrade head`, siembra la cuenta demo y prueba login, rotación de refresh tokens, detección de reutilización y logout contra la base real.
 - **Docker**: construye y levanta el stack de `docker-compose.yml` (PostgreSQL 16 + Redis 7 + API), espera `/health`, siembra la demo y repite el smoke de auth dentro de los contenedores.
-- **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
-- **Android**: compila un APK de depuración (`flutter build apk --debug`) y lo publica como artefacto `inventario-ia-debug-apk`.
+- **Mobile Web**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la app web (`flutter build web`).
 
 ---
 

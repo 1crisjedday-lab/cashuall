@@ -35,9 +35,9 @@ class AiHubScreen extends StatelessWidget {
           _AiModuleTile(
             icon: Icons.document_scanner_outlined,
             color: AppTheme.warningAmber,
-            title: 'Escáner Inteligente de Facturas',
+            title: 'Lector Inteligente de Facturas',
             subtitle:
-                'Captura boletas con cámara, extrae texto con ML Kit e interpreta ítems con Gemini.',
+                'Pega el texto de una boleta o factura e interpreta sus ítems con IA antes de registrar la compra.',
             onTap: () => context.push('/invoice-scanner'),
           ),
           const SizedBox(height: 12),
@@ -105,4 +105,3 @@ class _AiModuleTile extends StatelessWidget {
     );
   }
 }
-

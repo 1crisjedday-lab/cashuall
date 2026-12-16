@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import 'package:inventario_ia/features/auth/screens/forgot_password_screen.dart';
 import 'package:inventario_ia/features/auth/screens/login_screen.dart';
+import 'package:inventario_ia/features/invoices/screens/invoice_scanner_screen.dart';
 import 'package:inventario_ia/models/auth_models.dart';
+import 'package:inventario_ia/models/inventory_models.dart';
+import 'package:inventario_ia/providers/app_providers.dart';
 import 'package:inventario_ia/providers/auth_provider.dart';
 import 'package:inventario_ia/repositories/auth_repository.dart';
 import 'package:inventario_ia/widgets/empty_state_view.dart';
@@ -176,6 +179,33 @@ void main() {
       find.widgetWithText(TextField, 'Código de recuperación'),
     );
     expect(tokenField.controller!.text, isEmpty);
+  });
+
+  testWidgets('InvoiceScannerScreen permite pegar texto sin botones de cámara',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productsProvider.overrideWith(
+            (ref) async => (products: <ProductModel>[], fromCache: false),
+          ),
+        ],
+        child: const MaterialApp(home: InvoiceScannerScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1. Pega el texto de la factura'), findsOneWidget);
+    expect(find.text('Cámara'), findsNothing);
+    expect(find.text('Galería'), findsNothing);
+    expect(find.text('Interpretar texto con IA'), findsOneWidget);
+
+    await tester.tap(find.text('Interpretar texto con IA'));
+    await tester.pump();
+    expect(
+      find.text('Pega el texto de la factura (mínimo 5 caracteres).'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('EmptyStateView renderiza mensaje y ejecuta acción',

@@ -96,10 +96,10 @@ Sin `GEMINI_API_KEY` el subtítulo indica *“Modo consulta directa BD”*; con 
 
 ### 7. Escáner de facturas y reportes
 
-- **Inteligencia IA → Escáner Inteligente de Facturas**: OCR en dispositivo, interpretación de ítems y confirmación del usuario antes de registrar la compra.
-- **Inteligencia IA → Reportes**: resumen semanal (`S/ 410.20`, 3 ventas), menor rotación y exportación CSV.
+- **Inteligencia IA → Lector Inteligente de Facturas**: pegar el texto de una factura o comprobante, interpretación de ítems con IA y confirmación del usuario antes de registrar la compra.
+- **Inteligencia IA → Reportes**: resumen semanal (`S/ 410.20`, 3 ventas), menor rotación y exportación CSV (compartir o descargar desde el navegador).
 
-Mensaje clave: el OCR de facturas usa ML Kit y está pensado para Android; en web el escáner QR usa ZXing (requiere internet).
+Mensaje clave: la lectura de facturas se hace pegando el texto en la web y el escáner QR/código de barras usa ZXing (requiere internet).
 
 ### 8. Cierre
 
@@ -107,8 +107,8 @@ Mensaje clave: el OCR de facturas usa ML Kit y está pensado para Android; en we
 
 ## Limitaciones conocidas en web
 
-- OCR de facturas/ML Kit: solo móvil Android.
-- Escáner QR: carga ZXing desde `unpkg.com`, requiere internet.
+- La lectura de facturas es por texto pegado en la interfaz web (sin OCR de cámara).
+- Escáner QR/código de barras: carga ZXing desde `unpkg.com`, requiere internet.
 - Sin `GEMINI_API_KEY`: el asistente y el parser de facturas funcionan en modo local claramente identificado.
 
 ## Solución de problemas

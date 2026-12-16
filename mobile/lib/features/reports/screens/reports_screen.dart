@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/csv_share.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../providers/app_providers.dart';
 import '../../../widgets/app_card.dart';
@@ -27,12 +24,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     try {
       final csv =
           await ref.read(intelligenceRepositoryProvider).downloadInventoryCsv();
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/inventario_reporte.csv');
-      await file.writeAsString(csv);
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: 'Reporte de Inventario - Inventario IA',
+      await shareInventoryCsv(
+        csv,
+        shareText: 'Reporte de Inventario - Inventario IA',
       );
     } catch (e) {
       if (mounted) {
@@ -184,4 +178,3 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 }
-
