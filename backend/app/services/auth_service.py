@@ -211,7 +211,8 @@ class AuthService:
                 )
         elif not self.settings.DEBUG:
             logger.error(
-                "SMTP no configurado para enviar el código de recuperación (user_id=%s).",
+                "Servicio de correo no configurado para enviar el código de "
+                "recuperación (user_id=%s).",
                 user.id,
             )
 

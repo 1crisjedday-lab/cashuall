@@ -214,7 +214,105 @@ class AssistantService:
             "get_today_sales_and_inventory_value": get_today_sales_and_inventory_value,
             "get_top_selling_week": get_top_selling_week,
             "get_low_rotation_products": get_low_rotation_products,
+            "get_product_profitability": get_product_profitability,
+            "get_category_performance": get_category_performance,
+            "get_restock_recommendations": get_restock_recommendations,
         }
+
+    def get_product_profitability(self, auth: AuthContext) -> dict:
+        """Obtiene análisis de rentabilidad por producto."""
+        products = self.inv_repo.list_products(auth.business_id)
+        results = []
+        for p in products:
+            if p.sale_price and p.purchase_price:
+                profit = float(p.sale_price) - float(p.purchase_price)
+                profit_pct = (profit / float(p.sale_price)) * 100 if float(p.sale_price) > 0 else 0
+            else:
+                profit = 0.0
+                profit_pct = 0.0
+            results.append({
+                "nombre": p.name,
+                "stock": p.stock_quantity,
+                "precio_venta": float(p.sale_price) if p.sale_price else 0.0,
+                "precio_costo": float(p.purchase_price) if p.purchase_price else 0.0,
+                "ganancia_unidad": round(profit, 2),
+                "ganancia_porcentaje": round(profit_pct, 2),
+            })
+        # Ordenar por ganancia total descendente
+        results.sort(key=lambda x: x["ganancia_unidad"], reverse=True)
+        return {"moneda": auth.business.currency, "productos": results[:10]}
+
+    def get_category_performance(self, auth: AuthContext) -> dict:
+        """Obtiene rendimiento por categoría de productos."""
+        from app.models.inventory import Category
+        categories = self.db.query(Category).filter(Category.business_id == auth.business_id).all()
+        results = []
+        for c in categories:
+            cat_products = [p for p in self.inv_repo.list_products(auth.business_id) if any(p2.id == p.id for p2 in [c])]
+            from datetime import datetime, timedelta
+            from decimal import Decimal
+            since = datetime.now(timezone.utc) - timedelta(days=30)
+            sold_rows = list(
+                self.db.execute(
+                    select(SaleDetail.quantity, SaleDetail.subtotal)
+                    .join(Sale, SaleDetail.sale_id == Sale.id)
+                    .join(Product, SaleDetail.product_id == Product.id)
+                    .where(Sale.business_id == auth.business_id, Sale.sale_date >= since)
+                )
+            )
+            total_units_sold = sum(int(q) for q, _ in sold_rows)
+            total_revenue = sum(float(s) for _, s in sold_rows)
+            results.append({
+                "id": c.id,
+                "nombre": c.name,
+                "productos": len(cat_products),
+                "stock_total": sum(p.stock_quantity or 0 for p in cat_products),
+                "unidades_vendidas_30d": total_units_sold,
+                "ingresos_30d": round(total_revenue, 2),
+            })
+        # Ordenar por ingresos descendente
+        results.sort(key=lambda x: x["ingresos_30d"], reverse=True)
+        return {"moneda": auth.business.currency, "categorias": results}
+
+    def get_restock_recommendations(self, auth: AuthContext) -> dict:
+        """Obtiene recomendaciones de reabastecimiento de productos."""
+        from datetime import datetime, timedelta
+        products = self.inv_repo.list_products(auth.business_id)
+        since = datetime.now(timezone.utc) - timedelta(days=30)
+        # Query to get product sales and stock
+        sold_query = list(
+            self.db.execute(
+                select(Product.id, Product.name, SaleDetail.quantity.label("qty"), Product.purchase_price, Product.sale_price)
+                .join(SaleDetail, SaleDetail.product_id == Product.id)
+                .join(Sale, SaleDetail.sale_id == Sale.id)
+                .where(Sale.business_id == auth.business_id, Sale.sale_date >= since)
+            )
+        )
+        recommendations = []
+        for pid, name, qty, purchase_price, sale_price in sold_query:
+            units_sold = int(qty) if qty else 0
+            # Get current stock from inventory repo
+            product_obj = next((p for p in products if p.id == pid), None)
+            stock = product_obj.stock_quantity if product_obj else 0
+            if purchase_price and sale_price and units_sold > 0:
+                profit_per_unit = float(sale_price) - float(purchase_price)
+                total_profit = profit_per_unit * units_sold
+                should_restock = units_sold >= 5 and stock < units_sold * 2
+            else:
+                profit_per_unit = 0.0
+                total_profit = 0.0
+                should_restock = stock < 5
+            recommendations.append({
+                "producto_id": pid,
+                "nombre": name,
+                "stock_actual": stock,
+                "unidades_vendidas_30d": units_sold,
+                "ganancia_estimada": round(total_profit, 2),
+                "reabastecer": should_restock,
+            })
+        # Ordenar por unidades vendidas descendente
+        recommendations.sort(key=lambda x: x["unidades_vendidas_30d"], reverse=True)
+        return {"moneda": auth.business.currency, "recomendaciones": recommendations[:10]}
 
     def _generate_answer(
         self, auth: AuthContext, question: str, history: List[ChatMessage]

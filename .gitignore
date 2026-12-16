@@ -18,6 +18,9 @@ htmlcov/
 .env
 backend/.env
 
+# Vercel CLI
+.vercel/
+
 # Flutter / Dart
 mobile/.dart_tool/
 mobile/.packages

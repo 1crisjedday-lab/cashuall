@@ -4,6 +4,8 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import Optional
 
+import httpx
+
 from app.core.config import Settings, get_settings
 
 
@@ -12,7 +14,7 @@ class EmailDeliveryError(RuntimeError):
 
 
 class EmailService:
-    """Envía correos transaccionales mediante SMTP."""
+    """Envía correos transaccionales por Resend (HTTPS) o SMTP."""
 
     def __init__(self, settings: Optional[Settings] = None):
         self.settings = settings or get_settings()
@@ -41,10 +43,14 @@ class EmailService:
         if not settings.email_enabled:
             raise EmailDeliveryError("El envío de correos no está configurado.")
 
+        if settings.resend_enabled:
+            self._send_with_resend(to_email=to_email, subject=subject, body=body)
+            return
+
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = formataddr(
-            (settings.SMTP_FROM_NAME.strip(), settings.smtp_from_address)
+            (settings.email_from_name, settings.email_from_address)
         )
         message["To"] = to_email
         message.set_content(body)
@@ -71,6 +77,32 @@ class EmailService:
                     self._authenticate(server)
                     server.send_message(message)
         except (OSError, smtplib.SMTPException) as exc:
+            raise EmailDeliveryError(
+                "No se pudo enviar el correo de recuperación."
+            ) from exc
+
+    def _send_with_resend(self, to_email: str, subject: str, body: str) -> None:
+        settings = self.settings
+        payload = {
+            "from": formataddr(
+                (settings.email_from_name, settings.email_from_address)
+            ),
+            "to": [to_email],
+            "subject": subject,
+            "text": body,
+        }
+        try:
+            response = httpx.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=settings.RESEND_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
             raise EmailDeliveryError(
                 "No se pudo enviar el correo de recuperación."
             ) from exc

@@ -25,8 +25,8 @@ def _validate_production_settings(settings: Settings) -> None:
         )
     if not settings.email_enabled:
         raise RuntimeError(
-            "Configura SMTP_HOST y SMTP_FROM_EMAIL (o SMTP_USERNAME) en producción "
-            "para habilitar la recuperación de contraseña por correo."
+            "Configura el envío de correos en producción: SMTP_HOST y "
+            "SMTP_FROM_EMAIL/SMTP_USERNAME, o RESEND_API_KEY y EMAIL_FROM_EMAIL."
         )
 
 

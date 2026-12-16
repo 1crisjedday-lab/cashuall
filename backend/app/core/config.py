@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -42,6 +43,11 @@ class Settings(BaseSettings):
     SMTP_USE_SSL: bool = False
     SMTP_TIMEOUT_SECONDS: int = 10
 
+    EMAIL_FROM_EMAIL: str = ""
+    EMAIL_FROM_NAME: str = ""
+    RESEND_API_KEY: str = ""
+    RESEND_TIMEOUT_SECONDS: int = 10
+
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.7-flash"
 
@@ -58,6 +64,15 @@ class Settings(BaseSettings):
     MIN_DAYS_FOR_ML_FORECAST: int = 7
     DEFAULT_CURRENCY: str = "S/"
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        normalized = value.strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if normalized.startswith(prefix):
+                return "postgresql+psycopg://" + normalized.removeprefix(prefix)
+        return normalized
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
@@ -71,8 +86,24 @@ class Settings(BaseSettings):
         return self.SMTP_FROM_EMAIL.strip() or self.SMTP_USERNAME.strip()
 
     @property
-    def email_enabled(self) -> bool:
+    def email_from_address(self) -> str:
+        return self.EMAIL_FROM_EMAIL.strip() or self.smtp_from_address
+
+    @property
+    def email_from_name(self) -> str:
+        return self.EMAIL_FROM_NAME.strip() or self.SMTP_FROM_NAME.strip()
+
+    @property
+    def smtp_enabled(self) -> bool:
         return bool(self.SMTP_HOST.strip() and self.smtp_from_address)
+
+    @property
+    def resend_enabled(self) -> bool:
+        return bool(self.RESEND_API_KEY.strip() and self.email_from_address)
+
+    @property
+    def email_enabled(self) -> bool:
+        return self.resend_enabled or self.smtp_enabled
 
 
 @lru_cache

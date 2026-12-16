@@ -24,11 +24,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
       - name: Run tests
         run: pytest -q
       - name: Validate migrations
@@ -50,14 +52,19 @@ jobs:
         with:
           flutter-version: "3.50.1"
           cache: true
+      - name: Validate Vercel build script
+        working-directory: .
+        run: bash -n scripts/vercel-build-web.sh
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
-      - name: Build web (demo)
-        run: flutter build web --release --no-pub
+      - name: Build web
+        run: >-
+          flutter build web --release --no-pub --no-wasm-dry-run --web-content-hash
+          --dart-define=API_BASE_URL=https://api.example.test/api/v1
 
   postgres:
     name: Postgres (migraciones + seed + auth)
@@ -91,11 +98,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
       - name: Validate migrations on PostgreSQL
         run: |
           alembic upgrade head

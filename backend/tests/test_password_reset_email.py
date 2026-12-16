@@ -20,6 +20,10 @@ def _email_settings(**overrides) -> Settings:
         "SMTP_USE_TLS": True,
         "SMTP_USE_SSL": False,
         "SMTP_TIMEOUT_SECONDS": 5,
+        "EMAIL_FROM_EMAIL": "",
+        "EMAIL_FROM_NAME": "",
+        "RESEND_API_KEY": "",
+        "RESEND_TIMEOUT_SECONDS": 5,
     }
     values.update(overrides)
     return Settings(**values)
@@ -101,6 +105,91 @@ def test_forgot_password_sends_code_by_email_without_preview(client, monkeypatch
         },
     )
     assert reset.status_code == 200, reset.text
+
+
+def test_forgot_password_uses_resend_https_api(client, monkeypatch):
+    register_business_user(client, "resend@bodega.pe", "Bodega Resend")
+    settings = _email_settings(
+        SMTP_HOST="",
+        SMTP_USERNAME="",
+        SMTP_FROM_EMAIL="",
+        RESEND_API_KEY="re_clave_de_prueba",
+        EMAIL_FROM_EMAIL="no-reply@bodega.pe",
+        EMAIL_FROM_NAME="Inventario IA",
+    )
+    monkeypatch.setattr(auth_service_module, "get_settings", lambda: settings)
+    calls = []
+
+    class _Response:
+        def raise_for_status(self):
+            return None
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append(
+            {
+                "url": url,
+                "headers": headers,
+                "json": json,
+                "timeout": timeout,
+            }
+        )
+        return _Response()
+
+    monkeypatch.setattr(email_service_module.httpx, "post", fake_post)
+
+    res = client.post(
+        "/api/v1/auth/forgot-password", json={"email": "resend@bodega.pe"}
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["reset_token_preview"] is None
+    assert len(calls) == 1
+    call = calls[0]
+    assert call["url"] == "https://api.resend.com/emails"
+    assert call["headers"]["Authorization"] == "Bearer re_clave_de_prueba"
+    assert call["json"]["to"] == ["resend@bodega.pe"]
+    assert "no-reply@bodega.pe" in call["json"]["from"]
+    assert "Inventario IA" in call["json"]["from"]
+    assert call["timeout"] == 5
+    match = re.search(r"código de recuperación es: (\S+)", call["json"]["text"])
+    assert match, call["json"]["text"]
+
+    reset = client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "email": "resend@bodega.pe",
+            "reset_token": match.group(1),
+            "new_password": "NuevaClave456!",
+        },
+    )
+    assert reset.status_code == 200, reset.text
+
+
+def test_forgot_password_resend_failure_returns_generic_message(
+    client, monkeypatch
+):
+    register_business_user(client, "resend-fallo@bodega.pe", "Bodega Fallo")
+    settings = _email_settings(
+        SMTP_HOST="",
+        SMTP_USERNAME="",
+        SMTP_FROM_EMAIL="",
+        RESEND_API_KEY="re_clave_de_prueba",
+        EMAIL_FROM_EMAIL="no-reply@bodega.pe",
+    )
+    monkeypatch.setattr(auth_service_module, "get_settings", lambda: settings)
+
+    def failing_post(*args, **kwargs):
+        raise email_service_module.httpx.ConnectError("sin conexión")
+
+    monkeypatch.setattr(email_service_module.httpx, "post", failing_post)
+
+    res = client.post(
+        "/api/v1/auth/forgot-password", json={"email": "resend-fallo@bodega.pe"}
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["reset_token_preview"] is None
+    assert res.json()["message"] == auth_service_module.RESET_REQUEST_MESSAGE
 
 
 def test_forgot_password_unknown_email_same_message_and_no_email(

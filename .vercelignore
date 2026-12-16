@@ -1,0 +1,11 @@
+.git/
+.github/
+.env
+.env.*
+backend/
+docs/
+docker-compose.yml
+LICENSE
+README.md
+mobile/.dart_tool/
+mobile/build/
