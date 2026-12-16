@@ -1,22 +1,32 @@
 from tests.conftest import auth_headers, register_business_user
 
 
-def test_refresh_token_rotation_revokes_old_token(client):
+def test_refresh_token_reuse_revokes_all_sessions(client):
     reg = register_business_user(client, "rotate@bodega.pe", "Bodega Rotación")
     old_refresh = reg["refresh_token"]
+    second_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "rotate@bodega.pe", "password": "ClaveSegura123!"},
+    )
+    assert second_login.status_code == 200, second_login.text
+    other_session_refresh = second_login.json()["refresh_token"]
 
     first = client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh})
     assert first.status_code == 200, first.text
     new_refresh = first.json()["refresh_token"]
     assert new_refresh != old_refresh
 
-    # El token anterior ya no debe servir (detección de reutilización)
+    # Reutilizar el token anterior responde 401 y revoca todas las sesiones
     reuse = client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh})
     assert reuse.status_code == 401
 
-    # El token rotado sí funciona
-    second = client.post("/api/v1/auth/refresh", json={"refresh_token": new_refresh})
-    assert second.status_code == 200
+    rotated = client.post("/api/v1/auth/refresh", json={"refresh_token": new_refresh})
+    assert rotated.status_code == 401
+
+    other = client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": other_session_refresh}
+    )
+    assert other.status_code == 401
 
 
 def test_logout_revokes_refresh_token(client):

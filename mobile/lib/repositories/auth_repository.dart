@@ -85,10 +85,10 @@ class AuthRepository {
     }
   }
 
-  Future<String?> forgotPassword(String email) async {
+  Future<ForgotPasswordResult> forgotPassword(String email) async {
     try {
       final res = await _client.dio.post('/auth/forgot-password', data: {'email': email});
-      return res.data['reset_token_preview'] as String?;
+      return ForgotPasswordResult.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }

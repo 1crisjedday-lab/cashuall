@@ -23,6 +23,11 @@ def _validate_production_settings(settings: Settings) -> None:
         raise RuntimeError(
             "Configura un JWT_SECRET_KEY seguro (mínimo 32 caracteres) en producción."
         )
+    if not settings.email_enabled:
+        raise RuntimeError(
+            "Configura SMTP_HOST y SMTP_FROM_EMAIL (o SMTP_USERNAME) en producción "
+            "para habilitar la recuperación de contraseña por correo."
+        )
 
 
 def create_app() -> FastAPI:
@@ -39,7 +44,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?$",
+        allow_origin_regex=(
+            None
+            if settings.APP_ENV == "production"
+            else r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?$"
+        ),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

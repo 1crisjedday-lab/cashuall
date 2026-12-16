@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import logging
 import secrets
 from typing import Optional
 
@@ -28,6 +29,14 @@ from app.schemas.auth import (
     MemberOut,
     RegisterRequest,
     UserOut,
+)
+from app.services.email_service import EmailDeliveryError, EmailService
+
+
+logger = logging.getLogger(__name__)
+
+RESET_REQUEST_MESSAGE = (
+    "Si el correo está registrado, recibirás un código de recuperación."
 )
 
 
@@ -117,7 +126,14 @@ class AuthService:
 
         jti = payload.get("jti")
         record = self.repo.get_refresh_token(jti) if jti else None
-        if not record or record.revoked_at is not None:
+        if not record:
+            raise UnauthorizedError("Token de actualización inválido o revocado.")
+        if record.revoked_at is not None:
+            if record.replaced_by_jti is not None:
+                # Reutilización de un token ya rotado: se asume robo del token
+                # y se revocan todas las sesiones activas del usuario.
+                self.repo.revoke_all_refresh_tokens(record.user_id)
+                self.db.commit()
             raise UnauthorizedError("Token de actualización inválido o revocado.")
 
         expires_at = record.expires_at
@@ -172,9 +188,7 @@ class AuthService:
         user = self.repo.get_user_by_email(email)
         if not user:
             # No revelar si el correo existe o no en respuestas públicas
-            return ForgotPasswordResponse(
-                message="Si el correo existe, se ha generado un código de recuperación."
-            )
+            return ForgotPasswordResponse(message=RESET_REQUEST_MESSAGE)
 
         raw_token = secrets.token_urlsafe(6)
         user.reset_token_hash = hash_reset_token(raw_token)
@@ -183,9 +197,27 @@ class AuthService:
         )
         self.db.commit()
 
+        if self.settings.email_enabled:
+            try:
+                EmailService(self.settings).send_password_reset_code(
+                    to_email=user.email,
+                    full_name=user.full_name,
+                    code=raw_token,
+                )
+            except EmailDeliveryError:
+                logger.exception(
+                    "No se pudo enviar el código de recuperación (user_id=%s).",
+                    user.id,
+                )
+        elif not self.settings.DEBUG:
+            logger.error(
+                "SMTP no configurado para enviar el código de recuperación (user_id=%s).",
+                user.id,
+            )
+
         preview = raw_token if self.settings.DEBUG else None
         return ForgotPasswordResponse(
-            message="Se generó un código de recuperación válido por 30 minutos.",
+            message=RESET_REQUEST_MESSAGE,
             reset_token_preview=preview,
         )
 

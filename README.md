@@ -30,7 +30,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 │   ├── lib/
 │   │   ├── config/           # URL base del API (sin claves privadas)
 │   │   ├── core/             # Tema M3, Dio + refresh JWT, SQLite offline, formateadores S/
-│   │   ├── features/         # 17 pantallas funcionales por módulo
+│   │   ├── features/         # 18 pantallas funcionales por módulo
 │   │   ├── models/           # Modelos tipados
 │   │   ├── navigation/       # GoRouter con guards + barra inferior de 5 secciones
 │   │   ├── providers/        # Riverpod state management
@@ -39,7 +39,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 │   │   └── widgets/          # Componentes UI reutilizables y gráficos fl_chart
 │   └── test/
 ├── .env.example              # Plantilla de variables de entorno (sin credenciales reales)
-├── docker-compose.yml        # Orquestación de PostgreSQL 16 + Backend FastAPI
+├── docker-compose.yml        # Orquestación de PostgreSQL 16 + Redis 7 + Backend FastAPI
 └── README.md
 ```
 
@@ -50,6 +50,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 - **Aplicación Móvil (`/mobile`)**: Flutter, Dart, Material Design 3, Riverpod, GoRouter, Dio, `flutter_secure_storage`, `sqflite` (operación offline y cola de sincronización), `mobile_scanner`, `google_mlkit_text_recognition`, `fl_chart`, `share_plus`.
 - **Backend (`/backend`)**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2, PyJWT, bcrypt, `google-genai`, Scikit-learn, Pandas, NumPy.
 - **Base de Datos**: PostgreSQL 16 + Alembic.
+- **Rate limiting compartido (opcional)**: Redis 7 + `redis-py` (`REDIS_URL`), incluido en `docker-compose.yml`.
 
 ---
 
@@ -57,7 +58,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 
 - **Backend**: Python 3.12+ (verificado en 3.14.7) y PostgreSQL 16 (o Docker Desktop).
 - **Móvil**: Flutter SDK 3.22+ y Android SDK (API 21+, Android Studio / emulador o dispositivo físico).
-- **Opcional**: Una API Key de Google Gemini (`GEMINI_API_KEY`) obtenida desde Google AI Studio.
+- **Opcional**: Redis 7 para compartir el rate limiting entre workers (Docker Compose ya lo incluye) y una API Key de Google Gemini (`GEMINI_API_KEY`) obtenida desde Google AI Studio.
 
 ---
 
@@ -72,10 +73,15 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
    - Si `GEMINI_API_KEY` está vacía, el backend activa automáticamente un **modo de demostración claramente identificado** (`demo_local_db` para el asistente usando consultas reales a PostgreSQL, y `demo_regex_parser` para facturas OCR).
 4. **Sesiones y límites de intentos**:
    - Los refresh tokens se **rotan** en cada uso y se **revocan** al cerrar sesión o al cambiar/restablecer la contraseña.
-   - Si se reutiliza un refresh token ya rotado, el backend responde `401`.
-   - Los endpoints de autenticación tienen **rate limiting** configurable (`RATE_LIMIT_*`). Es por IP y por proceso; si despliegas varios workers, cada uno mantiene su propio contador.
+   - Si se reutiliza un refresh token ya rotado, el backend responde `401` y revoca todas las sesiones activas del usuario.
+   - En producción el CORS solo acepta los orígenes listados en `CORS_ORIGINS`; el permiso automático para `localhost`/`127.0.0.1`/`10.0.2.2` en cualquier puerto se aplica solo fuera de producción.
+   - Los endpoints de autenticación tienen **rate limiting** configurable (`RATE_LIMIT_*`), por IP y por alcance. Define `REDIS_URL` para compartir los contadores entre workers/procesos (Redis 7 ya incluido en `docker-compose.yml`); si no se define o Redis falla, el backend usa el limitador en memoria por proceso como respaldo.
    - Activa `TRUST_PROXY_HEADERS=true` solo si el backend está detrás de un proxy confiable que reescribe las cabeceras de reenvío.
-   - En producción define `APP_ENV=production`, `DEBUG=false` y un `JWT_SECRET_KEY` aleatorio de al menos 32 caracteres. El backend **rechaza arrancar** con `DEBUG=true` o con el secreto de ejemplo, y el endpoint de datos demo queda deshabilitado.
+   - En producción define `APP_ENV=production`, `DEBUG=false` y un `JWT_SECRET_KEY` aleatorio de al menos 32 caracteres. El backend **rechaza arrancar** con `DEBUG=true`, con el secreto de ejemplo o sin SMTP configurado, y el endpoint de datos demo queda deshabilitado.
+5. **Recuperación de contraseña por correo (SMTP)**:
+   - Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_EMAIL` (o `SMTP_USERNAME` como remitente). El backend envía el código de recuperación por correo y lo almacena solo como hash.
+   - Con `DEBUG=true` (desarrollo y pruebas) la API además devuelve `reset_token_preview` para probar el flujo sin servidor de correo; con `DEBUG=false` nunca se expone en la respuesta.
+   - En producción el SMTP es obligatorio. Si el envío falla, el endpoint responde igual sin revelar si el correo existe y registra el error en los logs.
 
 ---
 
@@ -85,7 +91,7 @@ Sistema móvil inteligente (Android y Flutter Web para demo) con backend REST en
 ```bash
 docker compose up --build
 ```
-Esto levanta PostgreSQL 16, ejecuta `alembic upgrade head` y expone FastAPI en `http://localhost:8000`.
+Esto levanta PostgreSQL 16, Redis 7 y la API, ejecuta `alembic upgrade head` y expone FastAPI en `http://localhost:8000`.
 
 ### Opción B: PostgreSQL Local
 1. Crea la base de datos en PostgreSQL 16:
@@ -182,7 +188,7 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 
 - **Backend**: instala `backend/requirements.txt`, ejecuta `pytest -q` y valida las migraciones Alembic (`upgrade head` + `downgrade base` sobre SQLite).
 - **Postgres**: levanta PostgreSQL 16, valida `upgrade head` / `downgrade base` / `upgrade head`, siembra la cuenta demo y prueba login, rotación de refresh tokens, detección de reutilización y logout contra la base real.
-- **Docker**: construye y levanta el stack de `docker-compose.yml` (PostgreSQL 16 + API), espera `/health`, siembra la demo y repite el smoke de auth dentro de los contenedores.
+- **Docker**: construye y levanta el stack de `docker-compose.yml` (PostgreSQL 16 + Redis 7 + API), espera `/health`, siembra la demo y repite el smoke de auth dentro de los contenedores.
 - **Mobile**: ejecuta `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test` y compila la demo web (`flutter build web`).
 - **Android**: compila un APK de depuración (`flutter build apk --debug`) y lo publica como artefacto `inventario-ia-debug-apk`.
 
@@ -193,4 +199,10 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 - **Credenciales sintéticas**: `demo@bodegasanmartin.pe` / `Demo1234!`
 - **Guion paso a paso**: [`docs/guion-demo.md`](docs/guion-demo.md)
 - Si la base está vacía, pulsa **Preparar cuenta demo** en el login o ejecuta `POST /api/v1/auth/demo-seed` (solo con `APP_ENV=development` y `DEBUG=true`).
+
+---
+
+## 12. Licencia
+
+Este proyecto está bajo la licencia [MIT](LICENSE).
 

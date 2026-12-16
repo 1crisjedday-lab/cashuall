@@ -32,11 +32,22 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
 
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_FROM_NAME: str = "Proyecto Inventario IA"
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+    SMTP_TIMEOUT_SECONDS: int = 10
+
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.7-flash"
 
     CORS_ORIGINS: str = "http://localhost,http://10.0.2.2,http://127.0.0.1"
     TRUST_PROXY_HEADERS: bool = False
+    REDIS_URL: str = ""
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     RATE_LIMIT_LOGIN_MAX_ATTEMPTS: int = 10
@@ -54,6 +65,14 @@ class Settings(BaseSettings):
     @property
     def gemini_enabled(self) -> bool:
         return bool(self.GEMINI_API_KEY and self.GEMINI_API_KEY.strip())
+
+    @property
+    def smtp_from_address(self) -> str:
+        return self.SMTP_FROM_EMAIL.strip() or self.SMTP_USERNAME.strip()
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.SMTP_HOST.strip() and self.smtp_from_address)
 
 
 @lru_cache

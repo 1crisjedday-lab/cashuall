@@ -1,4 +1,5 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from app import main as main_module
 from app.core.config import Settings
@@ -30,9 +31,82 @@ def test_production_accepts_safe_settings(monkeypatch):
         APP_ENV="production",
         DEBUG=False,
         JWT_SECRET_KEY="clave-segura-de-produccion-con-40-caracteres",
+        SMTP_HOST="smtp.bodega.pe",
+        SMTP_FROM_EMAIL="no-reply@bodega.pe",
     )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
     app = main_module.create_app()
 
     assert app.title
+
+
+def test_production_requires_smtp_config(monkeypatch):
+    settings = Settings(
+        APP_ENV="production",
+        DEBUG=False,
+        JWT_SECRET_KEY="clave-segura-de-produccion-con-40-caracteres",
+        SMTP_HOST="",
+        SMTP_FROM_EMAIL="",
+        SMTP_USERNAME="",
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    with pytest.raises(RuntimeError, match="SMTP"):
+        main_module.create_app()
+
+
+def test_production_cors_only_allows_configured_origins(monkeypatch):
+    settings = Settings(
+        APP_ENV="production",
+        DEBUG=False,
+        JWT_SECRET_KEY="clave-segura-de-produccion-con-40-caracteres",
+        SMTP_HOST="smtp.bodega.pe",
+        SMTP_FROM_EMAIL="no-reply@bodega.pe",
+        CORS_ORIGINS="https://app.bodega.pe",
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    client = TestClient(main_module.create_app())
+
+    blocked = client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:9999",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert blocked.headers.get("access-control-allow-origin") is None
+
+    allowed = client.options(
+        "/health",
+        headers={
+            "Origin": "https://app.bodega.pe",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert (
+        allowed.headers.get("access-control-allow-origin")
+        == "https://app.bodega.pe"
+    )
+
+
+def test_development_cors_allows_localhost_any_port(monkeypatch):
+    settings = Settings(
+        APP_ENV="development",
+        DEBUG=True,
+        CORS_ORIGINS="https://app.bodega.pe",
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    client = TestClient(main_module.create_app())
+
+    allowed = client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:53123",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert (
+        allowed.headers.get("access-control-allow-origin")
+        == "http://localhost:53123"
+    )

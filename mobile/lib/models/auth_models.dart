@@ -75,6 +75,23 @@ class AuthSession {
   }
 }
 
+class ForgotPasswordResult {
+  final String message;
+  final String? resetTokenPreview;
+
+  const ForgotPasswordResult({
+    required this.message,
+    this.resetTokenPreview,
+  });
+
+  factory ForgotPasswordResult.fromJson(Map<String, dynamic> json) {
+    return ForgotPasswordResult(
+      message: json['message'] as String? ?? '',
+      resetTokenPreview: json['reset_token_preview'] as String?,
+    );
+  }
+}
+
 class BusinessMemberModel {
   final int id;
   final int userId;

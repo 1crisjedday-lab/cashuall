@@ -32,16 +32,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (_emailCtrl.text.trim().isEmpty) return;
     setState(() => _loading = true);
     try {
-      final preview = await ref
+      final result = await ref
           .read(authRepositoryProvider)
           .forgotPassword(_emailCtrl.text.trim());
       if (mounted) {
+        final preview = result.resetTokenPreview;
         setState(() => _codeSent = true);
         if (preview != null) _tokenCtrl.text = preview;
+        final message = preview != null
+            ? 'Código generado en modo desarrollo y cargado automáticamente.'
+            : result.message;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Código de recuperación generado (válido por 30 min).'),
-          ),
+          SnackBar(content: Text(message)),
         );
       }
     } catch (e) {
@@ -92,7 +94,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Ingresa el correo de tu cuenta para solicitar un código de recuperación.',
+                'Ingresa el correo de tu cuenta y te enviaremos un código de recuperación.',
               ),
               const SizedBox(height: 14),
               TextField(

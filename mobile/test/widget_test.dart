@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:inventario_ia/core/utils/formatters.dart';
+import 'package:inventario_ia/models/auth_models.dart';
 import 'package:inventario_ia/models/inventory_models.dart';
 
 void main() {
@@ -41,6 +42,21 @@ void main() {
       'updated_at': '2026-11-25T10:00:00Z',
     });
     expect(out.isOutOfStock, true);
+  });
+
+  test('ForgotPasswordResult parses message and optional preview', () {
+    final withPreview = ForgotPasswordResult.fromJson({
+      'message': 'Si el correo está registrado, recibirás un código de recuperación.',
+      'reset_token_preview': 'ABC123xy',
+    });
+    expect(withPreview.message.contains('código'), true);
+    expect(withPreview.resetTokenPreview, 'ABC123xy');
+
+    final withoutPreview = ForgotPasswordResult.fromJson({
+      'message': 'Si el correo está registrado, recibirás un código de recuperación.',
+      'reset_token_preview': null,
+    });
+    expect(withoutPreview.resetTokenPreview, isNull);
   });
 }
 
