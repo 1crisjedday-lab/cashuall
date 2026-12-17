@@ -36,3 +36,12 @@ mobile/android/app/release/
 .idea/
 .vscode/
 
+.vercel
+.env*
+
+# Supabase CLI local
+supabase/.temp/
+
+
+# Copias de seguridad locales
+*.backup

@@ -214,9 +214,9 @@ class AssistantService:
             "get_today_sales_and_inventory_value": get_today_sales_and_inventory_value,
             "get_top_selling_week": get_top_selling_week,
             "get_low_rotation_products": get_low_rotation_products,
-            "get_product_profitability": get_product_profitability,
-            "get_category_performance": get_category_performance,
-            "get_restock_recommendations": get_restock_recommendations,
+            "get_product_profitability": lambda: self.get_product_profitability(auth),
+            "get_category_performance": lambda: self.get_category_performance(auth),
+            "get_restock_recommendations": lambda: self.get_restock_recommendations(auth),
         }
 
     def get_product_profitability(self, auth: AuthContext) -> dict:

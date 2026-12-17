@@ -1,4 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+
+from app.core.database import engine
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_router
@@ -59,9 +62,19 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["Sistema"])
     def health():
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Base de datos no disponible",
+            ) from None
+
         return {
             "status": "ok",
             "app": settings.APP_NAME,
+            "database": "connected",
             "gemini_configured": settings.gemini_enabled,
         }
 
