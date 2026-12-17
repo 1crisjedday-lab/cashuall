@@ -26,11 +26,7 @@ def _validate_production_settings(settings: Settings) -> None:
         raise RuntimeError(
             "Configura un JWT_SECRET_KEY seguro (mínimo 32 caracteres) en producción."
         )
-    if not settings.email_enabled:
-        raise RuntimeError(
-            "Configura el envío de correos en producción: SMTP_HOST y "
-            "SMTP_FROM_EMAIL/SMTP_USERNAME, o RESEND_API_KEY y EMAIL_FROM_EMAIL."
-        )
+
 
 
 def create_app() -> FastAPI:

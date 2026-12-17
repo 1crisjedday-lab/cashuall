@@ -41,7 +41,7 @@ def test_production_accepts_safe_settings(monkeypatch):
     assert app.title
 
 
-def test_production_requires_email_provider_config(monkeypatch):
+def test_production_accepts_without_email_provider(monkeypatch):
     settings = Settings(
         APP_ENV="production",
         DEBUG=False,
@@ -54,9 +54,9 @@ def test_production_requires_email_provider_config(monkeypatch):
     )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
-    with pytest.raises(RuntimeError, match="SMTP"):
-        main_module.create_app()
+    app = main_module.create_app()
 
+    assert app.title
 
 def test_production_accepts_resend_email_config(monkeypatch):
     settings = Settings(
